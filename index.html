@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>浪浪調度台｜全國收容所容量預測與跨縣市調度建議</title>
+  <link rel="preload" href="web/fonts/IBMPlexSansTC-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="web/style.css">
+  <script type="module" src="web/app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <div class="title">
+        <h1>浪浪調度台</h1>
+        <p class="sub">全國公立收容所容量預測與跨縣市調度建議</p>
+      </div>
+      <div class="controls">
+        <p class="asof" id="asof">讀取資料中…</p>
+        <div class="seg" role="group" aria-label="物種">
+          <button type="button" data-sp="dog" aria-pressed="true">犬</button>
+          <button type="button" data-sp="cat" aria-pressed="false">貓</button>
+        </div>
+        <div class="export">
+          <button type="button" class="primary" id="export" disabled>匯出週報</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <p class="notice"><span class="wrap" id="notice">使用率分母是申報的「可留容最大值」，不是即時空床。跨縣市轉送涉及防疫與權責，只是建議，由承辦人決定。</span></p>
+
+  <main class="wrap grid" id="app" aria-busy="true">
+    <section class="panel maps" aria-labelledby="h-maps">
+      <div class="panel-head">
+        <h2 id="h-maps">下個月預測</h2>
+        <p class="result" id="result"></p>
+        <p class="lede" id="lede"></p>
+      </div>
+      <div class="map-pair">
+        <figure><figcaption id="cap-before">照現況發展</figcaption><div id="map-before"></div></figure>
+        <figure><figcaption id="cap-after">照建議調度後</figcaption><div id="map-after"></div></figure>
+      </div>
+      <ul class="legend" aria-label="圖例">
+        <li><i class="b-over"></i>超過上限（&gt;100%）</li>
+        <li><i class="b-near"></i>接近上限（90～100%）</li>
+        <li><i class="b-mid"></i>60～90%</li>
+        <li><i class="b-room"></i>有空間（&lt;60%）</li>
+        <li><i class="b-none"></i>沒有申報上限</li>
+        <li><b class="delta">+／−</b>轉入／轉出隻數</li>
+      </ul>
+    </section>
+
+    <section class="panel transfers" aria-labelledby="h-tr">
+      <div class="panel-head">
+        <h2 id="h-tr">建議轉送</h2>
+        <p class="lede" id="tr-sum"></p>
+      </div>
+      <table class="t" id="tr-table">
+        <thead><tr><th>從</th><th>到</th><th class="n">隻數</th><th class="n">直線距離</th><th class="n">接收方調度後</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <details class="fine rules">
+        <summary>調度限制與求解方法</summary>
+        <p id="tr-rules"></p>
+      </details>
+    </section>
+
+    <section class="panel rank" aria-labelledby="h-rank">
+      <div class="panel-head">
+        <h2 id="h-rank">各縣市使用率與預測</h2>
+        <p class="lede">先列下個月預測或本月 ≥90% 的縣市；點數字看來源。</p>
+      </div>
+      <div class="scroll-x">
+        <table class="t" id="rank-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" class="ghost more" id="rank-more"></button>
+    </section>
+
+    <section class="panel report" aria-labelledby="h-rep">
+      <div class="panel-head">
+        <h2 id="h-rep">本週週報</h2>
+        <p class="check" id="check" role="status"></p>
+      </div>
+      <div class="rep-tools">
+        <button type="button" class="ghost" id="edit">修改文字</button>
+        <button type="button" class="ghost" id="show-draft" aria-expanded="false">看被擋下的初稿</button>
+      </div>
+      <article class="rep-text" id="rep-text" spellcheck="false"></article>
+      <div class="draft" id="draft" hidden></div>
+      <p class="fine" id="rep-meta"></p>
+    </section>
+
+    <section class="panel noai" aria-labelledby="h-noai">
+      <div class="panel-head">
+        <h2 id="h-noai">拿掉 AI 會怎樣</h2>
+        <p class="lede">同一批保留資料（2026 年 5～10 月，訓練時沒看過）上比較。數字都來自 <code>eval/results.json</code>。</p>
+      </div>
+      <table class="t" id="noai-table">
+        <thead><tr><th>問題</th><th>沒有這套系統</th><th>浪浪調度台</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="fine" id="noai-note"></p>
+    </section>
+  </main>
+
+  <footer class="wrap foot" id="foot"></footer>
+
+  <div class="pop" id="pop" role="dialog" aria-modal="false" aria-labelledby="pop-title" hidden>
+    <button type="button" class="pop-x" id="pop-x" aria-label="關閉">×</button>
+    <p class="pop-title" id="pop-title"></p>
+    <p class="pop-value" id="pop-value"></p>
+    <dl id="pop-dl"></dl>
+  </div>
+</body>
+</html>
