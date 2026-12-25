@@ -1,5 +1,7 @@
 // Live desk: message -> conditions (server reads with Opus 5.6, checks each one) -> plan solved again -> memo.
 // Without the server it replays web/desk_demo.json (three recorded messages).
+import { confirmList, confirmText } from "./desk_confirm.js";
+
 const TILES = {
   連江縣: [0, 0], 臺北市: [3, 0], 基隆市: [4, 0], 金門縣: [0, 1], 桃園市: [2, 1], 新北市: [3, 1], 宜蘭縣: [4, 1],
   新竹市: [1, 2], 新竹縣: [2, 2], 苗栗縣: [1, 3], 臺中市: [2, 3], 澎湖縣: [0, 4], 彰化縣: [1, 4], 南投縣: [2, 4], 花蓮縣: [3, 4],
@@ -29,7 +31,6 @@ async function main() {
   st.base = st.live ? await api("/api/base") : demo.base;
   const b = st.base;
   const ym = (v) => `${Math.floor(v / 100)} 年 ${v % 100} 月`;
-  $("#sub").textContent = `${ym(b.next_ym)}跨縣市轉送安排`;
   $("#asof").textContent = `收容月報至 ${ym(b.latest_ym)}，認養名冊 ${b.fetched}${st.live ? "" : "（重播三個錄好的例子）"}`;
   $("#try").innerHTML = "<span>試一個例子</span>" + st.demos.map((d, i) => `<button type="button" data-i="${i}">${esc(d.name)}</button>`).join(" ");
   $("#try").addEventListener("click", (e) => { const i = e.target.dataset?.i; if (i != null) { edit(st.demos[i].text); $("#msg").focus(); } });
@@ -46,7 +47,8 @@ async function main() {
   $("#ct-t").addEventListener("click", () => { st.ct = !st.ct; draw(); });
   memoBtn((b) => b.addEventListener("click", memo));
   $("#memo-x").addEventListener("click", () => { $("#memo").hidden = true; });
-  $("#memo-copy").addEventListener("click", async () => { await navigator.clipboard.writeText(st.memo.text); $("#memo-copy").textContent = "已複製"; });
+  $("#memo-copy").addEventListener("click", async () => { await navigator.clipboard.writeText(`${st.memo.text}\n\n${confirmText(st.memo.confirm)}`); $("#memo-copy").textContent = "已複製"; });
+  $("#memo-todo").addEventListener("click", () => $("#memo-confirm").scrollIntoView({ block: "start", behavior: motion() }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#memo").hidden = true; });
   st.plan = b.plan;
   draw();
@@ -93,6 +95,7 @@ function send() {
     await take(r, text, { text, from: [text] }, rec);
     $("#msg").value = "";
     $("#msg").rows = 3;
+    reveal();
   });
 }
 
@@ -111,6 +114,7 @@ function answer(i) {
     st.asks.splice(i, 1);
     const here = st.shown.from.includes(a.from);
     await take(r, text, here ? { text: `${st.shown.text}\n承辦人補充：${say}`, from: [...st.shown.from, text] } : { text, from: [text] }, rec);
+    reveal();
   });
 }
 
@@ -133,14 +137,17 @@ async function take(r, text, shown, rec) {
   Object.assign(st, { shown, seconds: r.seconds });
   busy("");
   draw();
-  reveal(document.querySelector("#conds .ans")?.closest(".grp") ?? $("#h-res"));
 }
 
-// One-column screens: the new question or the new plan is below the fold, so go to it.
-function reveal(el) {
-  if (!matchMedia("(max-width: 760px)").matches) return;
-  const y = el.getBoundingClientRect().top;
-  if (y < 0 || y > innerHeight * 0.4) scrollTo({ top: scrollY + y - 12, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+const motion = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+// The new question or the new plan can land off screen at any size: go to it. One column puts it at the top;
+// wide screens move only as far as needed, so the message and the map stay in sight. Call it after the page has its final height.
+function reveal() {
+  const el = document.querySelector("#conds .ans")?.closest(".grp") ?? $("#res");
+  const { top, bottom } = el.getBoundingClientRect();
+  if (top >= 0 && bottom <= innerHeight) return;
+  el.scrollIntoView({ block: matchMedia("(max-width: 760px)").matches ? "start" : "nearest", behavior: motion() });
 }
 
 async function solve() {
@@ -232,7 +239,9 @@ function draw() {
   const over = (nodes, k) => nodes.filter((n) => n[k] > 100.5).length;
   const n0 = over(P.nodes, "pred"), n1 = over(P.nodes, "after");
   const km = plan.km[sp];
-  $("#h-res").textContent = ops.length ? `套用 ${ops.length} 個變動後的${z}隻安排` : `目前的${z}隻安排`;
+  const month = `${base.next_ym % 100} 月${z}隻安排`;
+  $("#h-res").textContent = ops.length ? `套用 ${ops.length} 個變動後的 ${month}` : `目前的 ${month}`;
+  $("#memo-near").hidden = !ops.length;
   const diff = (a, b, u) => (a === b ? `${a} ${u}` : `<span class="was">${a} →</span> ${b} ${u}`);
   $("#result").innerHTML = `<span>轉送 ${diff(B.moved_total, P.moved_total, "隻")}，直線路程 ${diff(B.km, km, "公里")}</span> <span>` +
     (n0 ? `超過上限的縣市從 ${n0} 個降到 ${n1} 個` : "本島沒有縣市超過上限") +
@@ -289,14 +298,17 @@ function draw() {
 const memoBtn = (fn) => document.querySelectorAll("[data-memo]").forEach(fn);
 
 async function memo() {
+  const { plans } = st.plan;      // the plan this memo is about; the official may change conditions while it is being written
   memoBtn((b) => { b.disabled = true; b.textContent = "簽稿寫作中…"; });
   try {
-    st.memo = st.live ? await api("/api/memo", { ops: st.ops }) : st.demoMemo;
+    st.memo = { ...(st.live ? await api("/api/memo", { ops: st.ops }) : st.demoMemo), confirm: confirmList(plans) };
     const m = st.memo;
     let h = "", p = 0;
     for (const [s, e, ok] of m.marks) { h += esc(m.text.slice(p, s)) + `<span class="rnk${ok ? "" : " bad"}">${esc(m.text.slice(s, e))}</span>`; p = e; }
     const todo = m.ok ? [] : m.rounds.at(-1).flagged;
-    $("#memo-text").innerHTML = (todo.length ? `<ul class="todo">${todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "") + h + esc(m.text.slice(p));
+    $("#memo-text").innerHTML = (todo.length ? `<ul class="todo">${todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "") + h + esc(m.text.slice(p)) +
+      `<section class="confirm" id="memo-confirm"><h3>送出前要確認</h3><p>這段由程式附上，不是 AI 寫的，也不算進上面的數字核對。</p><ol>${m.confirm.map(([what, how]) => `<li><b>${esc(what)}</b>：${esc(how)}。</li>`).join("")}</ol></section>`;
+    $("#memo-todo").textContent = `送出前還有 ${m.confirm.length} 件事要確認，看清單`;
     $("#memo-check").className = `check ${m.ok ? "ok" : "bad"}`;
     $("#memo-check").textContent = m.ok
       ? `${m.numbers} 個數字都對得上資料，月份與用語也檢查過`
@@ -304,6 +316,7 @@ async function memo() {
     $("#memo-copy").disabled = !m.ok;
     $("#memo-copy").textContent = "複製";
     $("#memo").hidden = false;
+    $("#memo-text").scrollTop = 0;
     $("#memo-x").focus();
   } catch (e) { busy(e.message, "err"); }
   memoBtn((b) => { b.disabled = false; b.textContent = "寫成簽稿"; });

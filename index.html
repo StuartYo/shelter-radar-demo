@@ -14,7 +14,7 @@
     <div class="wrap bar-in">
       <div class="title">
         <h1>浪浪調度台</h1>
-        <p class="sub" id="sub">跨縣市轉送安排</p>
+        <p class="sub">給縣市動保處承辦人：收容所超收時排跨縣市轉送</p>
       </div>
       <div class="controls">
         <p class="asof" id="asof">讀取資料中…</p>
@@ -44,8 +44,13 @@
     </section>
 
     <section class="col mid" aria-labelledby="h-res">
-      <h2 id="h-res"></h2>
-      <p class="result" id="result"></p>
+      <div class="res" id="res">
+        <div class="res-head">
+          <h2 id="h-res"></h2>
+          <button type="button" class="second" id="memo-near" data-memo hidden>寫成簽稿</button>
+        </div>
+        <p class="result" id="result"></p>
+      </div>
       <div class="map-pair">
         <figure><figcaption id="cap-a"></figcaption><div id="map-a"></div></figure>
         <figure><figcaption id="cap-b"></figcaption><div id="map-b"></div></figure>
@@ -85,6 +90,7 @@
         <button type="button" class="ghost" id="memo-copy">複製</button>
         <button type="button" class="ghost" id="memo-x">關閉</button>
       </div>
+      <button type="button" class="again" id="memo-todo"></button>
       <article class="rep-text" id="memo-text"></article>
     </div>
   </section>

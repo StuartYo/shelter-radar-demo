@@ -46,13 +46,16 @@ textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .ans .second { padding: 0 var(--s3); }
 
 /* result */
+.res, .grp { scroll-margin: var(--s3); }
+.res-head { display: flex; align-items: center; gap: var(--s4); min-height: 32px; margin-top: -6px; }
+.res-head .second { height: 32px; padding: 0 var(--s3); }
 .mid .result { margin-top: 2px; margin-bottom: var(--s4); text-wrap: wrap; }
 .mid .result > span { display: block; }
 .mid .result em { font-style: normal; color: var(--over); }
 .h-ct { display: flex; align-items: center; gap: var(--s3); font-size: var(--f-md); font-weight: 600; margin: var(--s5) 0 0; min-height: 32px; }
 .h-ct .ghost { font-size: var(--f-sm); font-weight: 400; }
 /* 先留好高度，資料載入後版面才不會跳 */
-#h-res { min-height: 21px; } .mid .result { min-height: 72px; } .mid .map-pair figure > div { aspect-ratio: 548 / 530; } .mid .map-pair figcaption { min-height: 21px; }
+.mid .result { min-height: 72px; } .mid .map-pair figure > div { aspect-ratio: 548 / 530; } .mid .map-pair figcaption { min-height: 21px; }
 .desk[aria-busy="true"] .out table, .desk[aria-busy="true"] .fine { visibility: hidden; }
 .ct td, .ct th { padding: 5px var(--s3); }
 .ct td:first-child, .ct th:first-child { padding-left: 0; }
@@ -83,6 +86,13 @@ textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .memo-head .check { margin: 0; flex: 1; }
 .memo h2 { font-size: var(--f-lg); }
 .memo .rep-text { flex: 1; max-height: none; font-size: var(--f-md); }
+.memo .again { align-self: flex-start; font-size: var(--f-sm); min-height: 24px; }
+.confirm { margin-top: var(--s5); padding-top: var(--s4); border-top: 2px solid var(--ink); white-space: normal; }
+.confirm h3 { margin: 0; font-size: var(--f-md); font-weight: 600; }
+.confirm p { color: var(--muted); font-size: var(--f-sm); }
+.confirm ol { margin: var(--s3) 0 0; padding-left: 1.6em; }
+.confirm li + li { margin-top: var(--s2); }
+.confirm b { font-weight: 600; }
 .todo { margin: 0 0 var(--s3); padding: var(--s3) var(--s3) var(--s3) 1.8em; background: var(--over-bg); color: var(--over); white-space: normal; }
 .rnk { font-variant-numeric: tabular-nums; text-decoration: underline dotted var(--blue); text-underline-offset: 3px; }
 .rnk.bad { color: var(--over); background: var(--over-bg); text-decoration: underline wavy var(--over); }
