@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>浪浪調度台｜全國收容所容量預測與跨縣市調度建議</title>
-  <link rel="preload" href="web/fonts/IBMPlexSansTC-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <title>浪浪調度台｜貼上公文，路線自己重排</title>
   <link rel="stylesheet" href="web/style.css">
-  <script type="module" src="web/app.js"></script>
+  <link rel="stylesheet" href="web/desk_fonts.css">
+  <link rel="stylesheet" href="web/desk.css">
+  <script type="module" src="web/desk.js"></script>
 </head>
 <body>
   <header class="bar">
     <div class="wrap bar-in">
       <div class="title">
         <h1>浪浪調度台</h1>
-        <p class="sub">全國公立收容所容量預測與跨縣市調度建議</p>
+        <p class="sub" id="sub">跨縣市轉送安排</p>
       </div>
       <div class="controls">
         <p class="asof" id="asof">讀取資料中…</p>
@@ -21,98 +22,71 @@
           <button type="button" data-sp="dog" aria-pressed="true">犬</button>
           <button type="button" data-sp="cat" aria-pressed="false">貓</button>
         </div>
-        <div class="export">
-          <button type="button" class="primary" id="export" disabled>匯出週報</button>
-        </div>
+        <button type="button" class="second" id="memo-btn" data-memo disabled>寫成簽稿</button>
       </div>
     </div>
   </header>
-  <p class="notice"><span class="wrap" id="notice">使用率分母是申報的「可留容最大值」，不是即時空床。跨縣市轉送涉及防疫與權責，只是建議，由承辦人決定。</span></p>
 
-  <main class="wrap grid" id="app" aria-busy="true">
-    <section class="panel maps" aria-labelledby="h-maps">
-      <div class="panel-head">
-        <h2 id="h-maps">下個月預測</h2>
-        <p class="result" id="result"></p>
-        <p class="lede" id="lede"></p>
-      </div>
+  <main class="desk" id="app" aria-busy="true">
+    <section class="col in" aria-labelledby="h-in">
+      <h2 id="h-in">有什麼變動？</h2>
+      <form id="form">
+        <label class="sr" for="msg">貼上公文、群組訊息，或直接打一句話</label>
+        <textarea id="msg" rows="5" placeholder="貼上公文、群組訊息，或直接打一句話。月報慢一個月，也可以寫今天的數字，例如：彰化今天在養 372 隻狗"></textarea>
+        <div class="in-row">
+          <button type="submit" class="primary go" id="go">讀進來，重排</button>
+        </div>
+        <div class="try" id="try" role="group" aria-label="例子"></div>
+      </form>
+      <p class="busy" id="busy" role="status" hidden></p>
+      <div class="src" id="src" hidden></div>
+      <div id="conds"></div>
+    </section>
+
+    <section class="col mid" aria-labelledby="h-res">
+      <h2 id="h-res"></h2>
+      <p class="result" id="result"></p>
       <div class="map-pair">
-        <figure><figcaption id="cap-before">照現況發展</figcaption><div id="map-before"></div></figure>
-        <figure><figcaption id="cap-after">照建議調度後</figcaption><div id="map-after"></div></figure>
+        <figure><figcaption id="cap-a"></figcaption><div id="map-a"></div></figure>
+        <figure><figcaption id="cap-b"></figcaption><div id="map-b"></div></figure>
       </div>
       <ul class="legend" aria-label="圖例">
-        <li><i class="b-over"></i>超過上限（&gt;100%）</li>
-        <li><i class="b-near"></i>接近上限（90～100%）</li>
+        <li><i class="b-over"></i>超過上限</li>
+        <li><i class="b-near"></i>90～100%</li>
         <li><i class="b-mid"></i>60～90%</li>
-        <li><i class="b-room"></i>有空間（&lt;60%）</li>
-        <li><i class="b-none"></i>沒有申報上限</li>
-        <li><b class="delta">+／−</b>轉入／轉出隻數</li>
+        <li><i class="b-room"></i>有空間</li>
+        <li><i class="chg"></i>重排後有變的縣市</li>
       </ul>
-    </section>
-
-    <section class="panel transfers" aria-labelledby="h-tr">
-      <div class="panel-head">
-        <h2 id="h-tr">建議轉送</h2>
-        <p class="lede" id="tr-sum"></p>
-      </div>
-      <table class="t" id="tr-table">
-        <thead><tr><th>從</th><th>到</th><th class="n">隻數</th><th class="n">直線距離</th><th class="n">接收方調度後</th></tr></thead>
+      <h3 class="h-ct"><span id="h-ct"></span><button type="button" class="ghost" id="ct-t" aria-expanded="false" aria-controls="ct"></button></h3>
+      <table class="t ct" id="ct">
+        <thead><tr><th>縣市</th><th class="n">上限</th><th class="n w">在養（預測）</th><th class="n w">都不轉送</th><th class="n" id="ct-old">原本安排</th><th class="n" id="ct-new">重排後</th><th class="n">最壞情況</th></tr></thead>
         <tbody></tbody>
       </table>
-      <details class="fine rules">
-        <summary>調度限制與求解方法</summary>
-        <p id="tr-rules"></p>
-      </details>
+      <p class="fine">「最壞情況」是照預測區間上緣算。上限是縣市申報的可留容最大值，不是即時空床。</p>
     </section>
 
-    <section class="panel rank" aria-labelledby="h-rank">
-      <div class="panel-head">
-        <h2 id="h-rank">各縣市使用率與預測</h2>
-        <p class="lede">先列下個月預測或本月 ≥90% 的縣市；點數字看來源。</p>
-      </div>
-      <div class="scroll-x">
-        <table class="t" id="rank-table">
-          <thead></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <button type="button" class="ghost more" id="rank-more"></button>
-    </section>
-
-    <section class="panel report" aria-labelledby="h-rep">
-      <div class="panel-head">
-        <h2 id="h-rep">本週週報</h2>
-        <p class="check" id="check" role="status"></p>
-      </div>
-      <div class="rep-tools">
-        <button type="button" class="ghost" id="edit">修改文字</button>
-        <button type="button" class="ghost" id="show-draft" aria-expanded="false">看被擋下的初稿</button>
-      </div>
-      <article class="rep-text" id="rep-text" spellcheck="false"></article>
-      <div class="draft" id="draft" hidden></div>
-      <p class="fine" id="rep-meta"></p>
-    </section>
-
-    <section class="panel noai" aria-labelledby="h-noai">
-      <div class="panel-head">
-        <h2 id="h-noai">拿掉 AI 會怎樣</h2>
-        <p class="lede">同一批保留資料（2026 年 5～10 月，訓練時沒看過）上比較。數字都來自 <code>eval/results.json</code>。</p>
-      </div>
-      <table class="t" id="noai-table">
-        <thead><tr><th>問題</th><th>沒有這套系統</th><th>浪浪調度台</th></tr></thead>
+    <section class="col out" aria-labelledby="h-rt">
+      <h2 id="h-rt">轉送路線</h2>
+      <p class="lede" id="rt-sum"></p>
+      <table class="t" id="rt">
+        <thead><tr><th>從</th><th>到</th><th class="n">隻數</th><th class="n">直線公里</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="fine" id="noai-note"></p>
+      <button type="button" class="second memo-2" data-memo disabled>寫成簽稿</button>
+      <ul class="fine rules" id="rules"></ul>
     </section>
   </main>
 
-  <footer class="wrap foot" id="foot"></footer>
-
-  <div class="pop" id="pop" role="dialog" aria-modal="false" aria-labelledby="pop-title" hidden>
-    <button type="button" class="pop-x" id="pop-x" aria-label="關閉">×</button>
-    <p class="pop-title" id="pop-title"></p>
-    <p class="pop-value" id="pop-value"></p>
-    <dl id="pop-dl"></dl>
-  </div>
+  <section class="memo" id="memo" hidden aria-labelledby="h-memo">
+    <div class="memo-in">
+      <div class="memo-head">
+        <h2 id="h-memo">簽稿</h2>
+        <p class="check" id="memo-check" role="status"></p>
+        <button type="button" class="ghost" id="memo-copy">複製</button>
+        <button type="button" class="ghost" id="memo-x">關閉</button>
+      </div>
+      <article class="rep-text" id="memo-text"></article>
+    </div>
+  </section>
 </body>
 </html>

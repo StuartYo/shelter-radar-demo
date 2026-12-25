@@ -3,12 +3,14 @@
   src: url("fonts/IBMPlexSansTC-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+0-2211,U+2213-10ffff; /* 這套字型沒有減號 −，不擋的話會為了它白載 2.6 MB */
 }
 @font-face {
   font-family: "IBM Plex Sans TC";
   src: url("fonts/IBMPlexSansTC-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-display: swap;
+  unicode-range: U+0-2211,U+2213-10ffff; /* 這套字型沒有減號 −，不擋的話會為了它白載 2.6 MB */
 }
 
 :root {
