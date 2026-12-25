@@ -15,7 +15,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const short = (c) => (/^(新竹|嘉義)/.test(c) ? c : c.replace(/[縣市]$/, ""));
 const pct = (v) => `${Math.round(v)}%`;
-const st = { sp: "dog", base: null, plan: null, ops: [], shown: null, asks: [], later: [], live: true, demos: [], demo: null, demoMemo: null, memo: null };
+const st = { sp: "dog", base: null, plan: null, ops: [], shown: null, asks: [], later: [], live: true, demos: [], demo: null, demoMemo: null, drops: null, memo: null };
 
 async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", body: JSON.stringify(body) } : {});
@@ -121,18 +121,13 @@ function answer(i) {
 // Put what was just read into the plan. A later message about the same thing replaces the earlier condition;
 // questions nobody has answered stay on screen until they are answered or skipped.
 async function take(r, text, shown, rec) {
-  const add = r.ops.map((o) => ({ ...o, text }));
+  const first = rec && rec !== st.demo ? st.demo.solve.ops.length : 0;   // replay: where these sit in the example's full list
+  const add = r.ops.map((o, i) => ({ ...o, text, id: first + i }));
   st.ops = [...st.ops.filter((p) => !add.some((o) => same(o, p))), ...add];
   const merge = (old, now) => [...old.filter((p) => !now.some((o) => o.quote === p.quote)), ...now.map((o) => ({ ...o, from: text, draft: !st.live && rec?.answer ? rec.answer.say : "" }))];
   st.asks = merge(st.asks, r.ask);
   st.later = merge(st.later, r.later);
-  if (rec) {
-    const texts = st.ops.map((o) => o.text);
-    st.plan = rec.solve;
-    st.ops = rec.solve.ops.map((o, i) => ({ ...o, text: texts[i] }));
-    st.demoMemo = rec.memo;
-    memoBtn((b) => { b.disabled = false; });
-  } else await solve();
+  await solve();
   if (add.length && add.every((o) => o.species && o.species !== "both" && o.species !== st.sp)) st.sp = add[0].species;
   Object.assign(st, { shown, seconds: r.seconds });
   busy("");
@@ -151,13 +146,29 @@ function reveal() {
 }
 
 async function solve() {
-  st.plan = await api("/api/solve", { ops: st.ops });
-  st.ops = st.plan.ops.map((o, i) => ({ ...o, text: st.ops[i]?.text ?? o.quote }));
+  st.plan = st.live ? await api("/api/solve", { ops: st.ops }) : await recorded(st.ops.map((o) => o.id));
+  st.ops = st.plan.ops.map((o, i) => ({ ...o, text: st.ops[i]?.text ?? o.quote, id: st.ops[i]?.id }));
+}
+
+// Replay: the example solved again with exactly these conditions left. A memo was recorded for the full lists only.
+async function recorded(ids) {
+  const { demo } = st, key = ids.join(","), all = (r) => r.solve.ops.map((_, i) => i).join(",");
+  const rec = [demo, demo.answer].find((r) => r && all(r) === key);
+  st.demoMemo = rec?.memo ?? null;
+  memoBtn((b) => { b.disabled = !st.demoMemo; });
+  if (rec) return rec.solve;
+  if (!ids.length) return st.base.plan;
+  st.drops ??= await fetch("web/desk_drops.json").then((r) => r.json());
+  return st.drops[demo.name][key];
 }
 
 async function drop(i) {
-  st.ops.splice(i, 1);
-  await solve();
+  const was = st.ops;
+  st.ops = was.filter((_, k) => k !== i);
+  try {
+    await solve();
+    busy(st.live || st.demoMemo ? "" : "這是拿掉條件後重排的結果。重播版只錄了全部條件的簽稿，要寫簽稿請再讀一次這段文字。", "hint");
+  } catch (e) { st.ops = was; busy(e.message, "err"); }
   draw();
 }
 
@@ -287,7 +298,7 @@ function draw() {
   const li = (no, say, eff, more = "", btn = "") => `<li><span class="no">${no}</span><div><p class="say">${say}</p><p class="eff">${eff}</p>${more}</div>${btn}</li>`;
   const x = (attr, word, what) => `<button type="button" class="x" ${attr} aria-label="${word}：${esc(what)}">${word}</button>`;
   $("#conds").innerHTML =
-    grp("已套用", ops.map((o, i) => li(CIRCLE[i], esc(o.say), effect(o) + (o.assumed ? `（原文沒寫犬或貓，先當${ZH[o.species]}）` : ""), "", st.live ? x(`data-x="${i}"`, "拿掉", o.say) : ""))) +
+    grp("已套用", ops.map((o, i) => li(CIRCLE[i], esc(o.say), effect(o) + (o.assumed ? `（原文沒寫犬或貓，先當${ZH[o.species]}）` : ""), "", x(`data-x="${i}"`, "拿掉", o.say)))) +
     grp("要你回答才會套用", st.asks.map((a, i) => li("？", esc(a.why), `「${esc(a.quote)}」`,
       `<form class="ans" data-form="${i}"><input data-a="${i}" value="${esc(a.draft ?? "")}" placeholder="哪個縣市、犬或貓、幾隻" aria-label="回答：${esc(a.why)}" autocomplete="off"><button type="submit" class="second">回答</button></form>`,
       x(`data-skip="asks-${i}"`, "略過", a.why)))) +
